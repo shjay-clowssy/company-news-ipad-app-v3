@@ -7,14 +7,9 @@ struct ContentView: View {
 
     var body: some View {
         TabView {
-            FeedView(viewModel: viewModel, exclusiveOnly: false)
+            FeedView(viewModel: viewModel)
                 .tabItem {
                     Label("전체 뉴스", systemImage: "newspaper")
-                }
-
-            FeedView(viewModel: viewModel, exclusiveOnly: true)
-                .tabItem {
-                    Label("단독", systemImage: "bolt.fill")
                 }
 
             ManageCompaniesView(viewModel: viewModel)
@@ -24,13 +19,6 @@ struct ContentView: View {
         }
         .task {
             await viewModel.refresh(companies: store.companies)
-            // While the app stays open, re-check every 10 minutes.
-            // New [단독] articles get highlighted at the top of the feed.
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(600))
-                if Task.isCancelled { break }
-                await viewModel.refresh(companies: store.companies)
-            }
         }
     }
 }
@@ -40,32 +28,14 @@ struct ContentView: View {
 struct FeedView: View {
     @EnvironmentObject private var store: WatchlistStore
     @ObservedObject var viewModel: NewsViewModel
-    let exclusiveOnly: Bool
 
     @State private var selectedCompany: String?
     @State private var selectedArticle: Article?
 
     private var filtered: [Article] {
         viewModel.articles.filter { article in
-            if exclusiveOnly && !article.isExclusive { return false }
             if let selectedCompany, article.company != selectedCompany { return false }
             return true
-        }
-    }
-
-    /// Feed rows below the highlight section (highlights are not repeated).
-    private var mainList: [Article] {
-        let pinned = Set(highlighted.map(\.id))
-        return filtered.filter { !pinned.contains($0.id) }
-    }
-
-    /// Fresh, unread [단독] articles pinned at the top of the full feed.
-    private var highlighted: [Article] {
-        guard !exclusiveOnly, selectedCompany == nil else { return [] }
-        return viewModel.articles.filter {
-            $0.isExclusive
-                && viewModel.freshExclusiveIDs.contains($0.id)
-                && !store.isRead($0)
         }
     }
 
@@ -75,7 +45,7 @@ struct FeedView: View {
                 companyChips
                 content
             }
-            .navigationTitle(exclusiveOnly ? "[단독] 뉴스" : "관심 기업 뉴스")
+            .navigationTitle("관심 기업 뉴스")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -147,26 +117,14 @@ struct FeedView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if filtered.isEmpty {
             ContentUnavailableView(
-                exclusiveOnly ? "아직 [단독] 기사가 없습니다" : "표시할 기사가 없습니다",
+                "표시할 기사가 없습니다",
                 systemImage: "newspaper.slash",
                 description: Text("새로고침하면 최신 기사를 다시 가져옵니다.")
             )
         } else {
             List {
-                if !highlighted.isEmpty {
-                    Section {
-                        ForEach(highlighted) { article in
-                            articleRow(article)
-                        }
-                    } header: {
-                        Label("새 [단독] 속보", systemImage: "bolt.fill")
-                            .foregroundStyle(.red)
-                    }
-                }
-                Section {
-                    ForEach(mainList) { article in
-                        articleRow(article)
-                    }
+                ForEach(filtered) { article in
+                    articleRow(article)
                 }
             }
             .listStyle(.plain)
@@ -196,14 +154,6 @@ struct ArticleRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                if article.isExclusive {
-                    Text("[단독]")
-                        .font(.caption.bold())
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.red, in: Capsule())
-                }
                 Text(article.company)
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)

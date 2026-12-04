@@ -8,11 +8,6 @@ final class NewsViewModel: ObservableObject {
     @Published private(set) var lastUpdated: Date?
     @Published var errorMessage: String?
 
-    /// Links seen in earlier refreshes, used to spot brand-new [단독] items.
-    private var knownIDs: Set<String> = []
-    /// Ids of [단독] articles that first appeared in the latest refresh.
-    @Published private(set) var freshExclusiveIDs: Set<String> = []
-
     /// Fetch all companies in parallel, merge, de-duplicate, sort newest first.
     func refresh(companies: [String]) async {
         guard !isLoading else { return }
@@ -46,10 +41,6 @@ final class NewsViewModel: ObservableObject {
             .filter { seen.insert($0.id).inserted }
             .sorted { $0.publishedAt > $1.publishedAt }
 
-        if !knownIDs.isEmpty {
-            freshExclusiveIDs = Set(merged.filter { $0.isExclusive && !knownIDs.contains($0.id) }.map(\.id))
-        }
-        knownIDs.formUnion(merged.map(\.id))
         articles = merged
         lastUpdated = Date()
         if failedCount > 0 && merged.isEmpty {
@@ -64,7 +55,6 @@ final class NewsViewModel: ObservableObject {
             var seen = Set(articles.map(\.id))
             let merged = articles + newOnes.filter { seen.insert($0.id).inserted }
             articles = merged.sorted { $0.publishedAt > $1.publishedAt }
-            knownIDs.formUnion(newOnes.map(\.id))
             lastUpdated = Date()
         } catch {
             errorMessage = "'\(company)' 뉴스를 가져오지 못했습니다."

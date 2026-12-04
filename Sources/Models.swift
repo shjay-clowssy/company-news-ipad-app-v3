@@ -10,8 +10,4 @@ struct Article: Identifiable, Hashable {
     let publishedAt: Date
     let link: URL
     let company: String
-
-    var isExclusive: Bool {
-        title.contains("[단독]")
-    }
 }
