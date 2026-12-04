@@ -1,5 +1,5 @@
 import SwiftUI
-import SafariServices
+import WebKit
 
 struct ContentView: View {
     @EnvironmentObject private var store: WatchlistStore
@@ -105,8 +105,7 @@ struct FeedView: View {
                 Text(viewModel.errorMessage ?? "")
             }
             .fullScreenCover(item: $selectedArticle) { article in
-                SafariView(url: article.link)
-                    .ignoresSafeArea()
+                ArticleReaderView(url: article.link)
             }
         }
     }
@@ -292,14 +291,39 @@ struct ManageCompaniesView: View {
     }
 }
 
-// MARK: - Safari sheet
+// MARK: - Article web view (mobile user agent so PC-version news sites serve their mobile layout)
 
-struct SafariView: UIViewControllerRepresentable {
+struct ArticleReaderView: View {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ArticleWebView(url: url)
+                .ignoresSafeArea(edges: .bottom)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("닫기") { dismiss() }
+                    }
+                }
+        }
+    }
+}
+
+struct ArticleWebView: UIViewRepresentable {
     let url: URL
 
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        SFSafariViewController(url: url)
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.allowsInlineMediaPlayback = true
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        // Force the mobile Safari user agent: news sites that would otherwise
+        // serve a narrow desktop (PC) page then serve their full-width mobile page.
+        webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+        webView.load(URLRequest(url: url))
+        return webView
     }
 
-    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+    func updateUIView(_ webView: WKWebView, context: Context) {}
 }
