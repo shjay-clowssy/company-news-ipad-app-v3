@@ -4,12 +4,27 @@ import Foundation
 /// and parses it with Foundation's XMLParser. No third-party code.
 enum NewsService {
     static func fetchArticles(for company: String) async throws -> [Article] {
+        // The plain company-name feed is ranked by relevance, not by date,
+        // and is capped at 100 items — fresh articles can be pushed out of it.
+        // So also fetch a "last 7 days" feed, which does surface them, and merge.
+        // The recent feed loosens matching, so keep only items whose title
+        // actually contains the company name.
+        let main = try await fetchFeed(query: company, company: company)
+        var recent: [Article] = []
+        if let recentFeed = try? await fetchFeed(query: company + " when:7d", company: company) {
+            recent = recentFeed.filter { $0.title.contains(company) }
+        }
+        var seen = Set<String>()
+        return (main + recent).filter { seen.insert($0.id).inserted }
+    }
+
+    private static func fetchFeed(query: String, company: String) async throws -> [Article] {
         var components = URLComponents()
         components.scheme = "https"
         components.host = "news.google.com"
         components.path = "/rss/search"
         components.queryItems = [
-            URLQueryItem(name: "q", value: company),
+            URLQueryItem(name: "q", value: query),
             URLQueryItem(name: "hl", value: "ko"),
             URLQueryItem(name: "gl", value: "KR"),
             URLQueryItem(name: "ceid", value: "KR:ko")
