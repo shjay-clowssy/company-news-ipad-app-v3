@@ -85,7 +85,7 @@ struct FeedView: View {
             chip(title: "전체", isSelected: selectedCompany == nil) {
                 selectedCompany = nil
             }
-            ForEach(store.companies, id: \.self) { company in
+            ForEach(store.companies.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { company in
                 chip(title: company, isSelected: selectedCompany == company) {
                     selectedCompany = (selectedCompany == company) ? nil : company
                 }

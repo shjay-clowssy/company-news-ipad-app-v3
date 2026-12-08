@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-latest
@@ -46,3 +49,12 @@ jobs:
         with:
           name: CompanyNews-unsigned-ipa
           path: CompanyNews-unsigned.ipa
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" CompanyNews-unsigned.ipa \
+            --title "CompanyNews $TAG" \
+            --notes "Unsigned IPA. Install with AltServer (Shift+click -> Install .ipa)."
